@@ -250,11 +250,10 @@ rendering, and mocked Docker and Podman quickstart lifecycle checks. Its
 release workflow was checked with `actionlint`. The live record, archive,
 and kind rollout checks run in the release preflight.
 
-On 2026-11-25, `cargo audit --json` reported zero vulnerabilities and six
-warnings after updating libz-sys to 1.1.33, url to 2.5.9, and Wasmtime to
-36.0.21. The RustSec database was at `b9b8a3c`. These updates address
-RUSTSEC-2026-0544, RUSTSEC-2026-0592, RUSTSEC-2026-0566, RUSTSEC-2026-0569,
-and RUSTSEC-2026-0571.
+On 2026-12-09, the root `cargo audit --json` reported zero vulnerabilities
+and seven warnings against RustSec database `94bf588`. Updating Wasmtime to
+36.0.24 and serde_json to 1.0.157 resolved the 12 advisories reported by
+the Rust audit on PR #63.
 
 Passed on 2026-07-26:
 
