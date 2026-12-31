@@ -1,3 +1,4 @@
+use crate::sink_config::DestinationSinkConfig;
 use kube::CustomResource;
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
@@ -107,24 +108,6 @@ pub struct DestinationConfig {
     pub partitioner: Option<String>,
     pub partitioner_field: Option<String>,
     pub security: Option<SecurityConfig>,
-}
-
-#[derive(Serialize, Deserialize, Debug, Clone, JsonSchema)]
-#[serde(default)]
-pub struct DestinationSinkConfig {
-    #[serde(rename = "type")]
-    pub sink_type: String,
-    #[serde(flatten)]
-    pub properties: std::collections::BTreeMap<String, serde_json::Value>,
-}
-
-impl Default for DestinationSinkConfig {
-    fn default() -> Self {
-        Self {
-            sink_type: "kafka".into(),
-            properties: Default::default(),
-        }
-    }
 }
 
 #[derive(Serialize, Deserialize, Debug, Clone, JsonSchema)]

@@ -216,7 +216,12 @@ fn add_secret_volumes(
         }
     }
 
-    if let Some(dest) = pipeline.spec.destinations.first() {
+    if let Some(dest) = pipeline.spec.destinations.iter().find(|destination| {
+        destination
+            .sink
+            .as_ref()
+            .map_or(true, |sink| sink.sink_type.eq_ignore_ascii_case("kafka"))
+    }) {
         if let Some(security) = &dest.security {
             if let Some(ssl) = &security.ssl {
                 collect_ssl_secrets(ssl, &mut secret_names, "destination-0");

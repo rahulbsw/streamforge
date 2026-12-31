@@ -18,6 +18,7 @@ mod render;
 #[cfg(test)]
 mod render_tests;
 mod resources;
+mod sink_config;
 mod status;
 
 use crd::StreamforgePipeline;

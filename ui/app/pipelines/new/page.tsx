@@ -141,10 +141,16 @@ export default function NewPipeline() {
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
 
-  const generatedYaml = useMemo(
-    () => yaml.dump(toPipelineResource(form), { indent: 2, lineWidth: -1, noRefs: true }),
-    [form],
-  );
+  const generatedYaml = useMemo(() => {
+    try {
+      return yaml.dump(toPipelineResource(form), { indent: 2, lineWidth: -1, noRefs: true });
+    } catch {
+      // Sink properties are edited as free-form JSON. Keep the wizard alive
+      // while the user is midway through typing; validateStep reports the
+      // syntax error before the generated YAML is submitted.
+      return '';
+    }
+  }, [form]);
   const activeYaml = yamlMode ? yamlContent : generatedYaml;
 
   const updateDestination = (

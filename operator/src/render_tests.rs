@@ -110,7 +110,7 @@ fn rejects_destinations_on_different_brokers() {
     assert!(matches!(
         error,
         Error::InvalidSpec(message)
-            if message.contains("all destinations must use 'target:9092'")
+            if message.contains("same Kafka broker as the other Kafka destinations ('target:9092')")
     ));
 }
 
