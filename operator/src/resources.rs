@@ -220,7 +220,7 @@ fn add_secret_volumes(
         destination
             .sink
             .as_ref()
-            .map_or(true, |sink| sink.sink_type.eq_ignore_ascii_case("kafka"))
+            .is_none_or(|sink| sink.sink_type.eq_ignore_ascii_case("kafka"))
     }) {
         if let Some(security) = &dest.security {
             if let Some(ssl) = &security.ssl {
