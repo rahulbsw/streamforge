@@ -61,6 +61,7 @@ rand = "0.8"    # Random number generation for jitter
 chrono = "0.4"  # Date/time for timestamps
 clap = { version = "4.5.60", features = ["derive"] }
 datasketches = "0.2.0"
+uuid = { version = "1.6", features = ["v4"] }
 
 # Native Apache Iceberg append sink (Iceberg Rust 0.11 requires Rust 1.95).
 iceberg = "0.11.0"
@@ -103,7 +104,6 @@ wasmtime = { version = "=36.0.21", default-features = false, features = [
 
 [dev-dependencies]
 criterion = { version = "0.5", features = ["html_reports"] }
-uuid = { version = "1.6", features = ["v4"] }
 serial_test = "3.5"
 
 [[bin]]

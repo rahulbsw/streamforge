@@ -43,6 +43,7 @@ use std::sync::Arc;
 use std::time::Duration;
 use tokio::sync::{mpsc, oneshot};
 use tokio::time::Instant;
+use uuid::Uuid;
 
 pub struct IcebergSinkFactory;
 
@@ -261,7 +262,11 @@ async fn commit_rows(
 async fn write_batch(table: &Table, batch: RecordBatch) -> Result<Vec<iceberg::spec::DataFile>> {
     let spec = table.metadata().default_partition_spec();
     let locations = DefaultLocationGenerator::new(table.metadata()).map_err(iceberg_error)?;
-    let names = DefaultFileNameGenerator::new("streamforge".into(), None, DataFileFormat::Parquet);
+    let names = DefaultFileNameGenerator::new(
+        format!("streamforge-{}", Uuid::new_v4()),
+        None,
+        DataFileFormat::Parquet,
+    );
     let parquet = ParquetWriterBuilder::from_table_properties(
         &table.metadata().table_properties(),
         table.metadata().current_schema().clone(),
