@@ -243,14 +243,14 @@ fn map_json_row(
     key_source: KeySource,
 ) -> Result<GenericRow<'static>> {
     let object = envelope.value.as_object().ok_or_else(|| {
-        MirrorMakerError::Serialization("Fluss row value must be a JSON object".into())
+        MirrorMakerError::Processing("Fluss row value must be a JSON object".into())
     })?;
     let allowed = columns
         .iter()
         .map(Column::name)
         .collect::<std::collections::HashSet<_>>();
     if let Some(unknown) = object.keys().find(|name| !allowed.contains(name.as_str())) {
-        return Err(MirrorMakerError::Serialization(format!(
+        return Err(MirrorMakerError::Processing(format!(
             "Fluss row contains unknown column '{unknown}'"
         )));
     }
@@ -261,15 +261,23 @@ fn map_json_row(
     };
     let mut row = GenericRow::new(columns.len());
     for (index, column) in columns.iter().enumerate() {
-        let source_value = key_values
-            .as_ref()
-            .and_then(|values| values.get(column.name()))
-            .or_else(|| object.get(column.name()));
+        let source_value = if primary_keys.contains(&column.name()) {
+            key_values
+                .as_ref()
+                .and_then(|values| values.get(column.name()))
+                .or_else(|| {
+                    (key_source == KeySource::Row)
+                        .then(|| object.get(column.name()))
+                        .flatten()
+                })
+        } else {
+            object.get(column.name())
+        };
         let datum = match source_value {
             Some(Value::Null) | None if column.data_type().is_nullable() => fluss::row::Datum::Null,
             Some(value) => map_scalar(value, column)?,
             None => {
-                return Err(MirrorMakerError::Serialization(format!(
+                return Err(MirrorMakerError::Processing(format!(
                     "required Fluss column '{}' is missing",
                     column.name()
                 )));
@@ -282,7 +290,7 @@ fn map_json_row(
 
 fn parse_key_values(key: Option<&Value>, primary_keys: &[&str]) -> Result<Map<String, Value>> {
     let key = key.ok_or_else(|| {
-        MirrorMakerError::Serialization(
+        MirrorMakerError::Processing(
             "sink.fluss.key_source=kafka_key requires a Kafka message key".into(),
         )
     })?;
@@ -292,18 +300,26 @@ fn parse_key_values(key: Option<&Value>, primary_keys: &[&str]) -> Result<Map<St
                 .keys()
                 .find(|name| !primary_keys.contains(&name.as_str()))
             {
-                return Err(MirrorMakerError::Serialization(format!(
+                return Err(MirrorMakerError::Processing(format!(
                     "Kafka key contains non-primary-key Fluss column '{unknown}'"
+                )));
+            }
+            if let Some(missing) = primary_keys
+                .iter()
+                .find(|name| !values.contains_key(**name))
+            {
+                return Err(MirrorMakerError::Processing(format!(
+                    "Kafka key is missing Fluss primary-key column '{missing}'"
                 )));
             }
             Ok(values.clone())
         }
-        Value::Null => Err(MirrorMakerError::Serialization(
+        Value::Null => Err(MirrorMakerError::Processing(
             "Fluss primary key cannot be null".into(),
         )),
         scalar => {
             if primary_keys.len() != 1 {
-                return Err(MirrorMakerError::Serialization(
+                return Err(MirrorMakerError::Processing(
                     "a scalar Kafka key can only map to a Fluss table with exactly one primary-key column; use a JSON object key for composite keys".into(),
                 ));
             }
@@ -318,7 +334,7 @@ fn parse_key_values(key: Option<&Value>, primary_keys: &[&str]) -> Result<Map<St
 fn map_scalar(value: &Value, column: &Column) -> Result<fluss::row::Datum<'static>> {
     use fluss::row::Datum;
     let invalid = || {
-        MirrorMakerError::Serialization(format!(
+        MirrorMakerError::Processing(format!(
             "JSON value does not match Fluss column '{}' type {}",
             column.name(),
             column.data_type()
@@ -367,7 +383,7 @@ fn map_scalar(value: &Value, column: &Column) -> Result<fluss::row::Datum<'stati
             Datum::Blob(bytes.into())
         }
         _ => {
-            return Err(MirrorMakerError::Serialization(format!(
+            return Err(MirrorMakerError::Processing(format!(
                 "Fluss column '{}' has unsupported JSON mapping type {}; supported types are boolean, integer, floating point, string, bytes, and binary",
                 column.name(),
                 column.data_type()
@@ -377,5 +393,30 @@ fn map_scalar(value: &Value, column: &Column) -> Result<fluss::row::Datum<'stati
 }
 
 fn sink_error(action: &str, error: impl std::fmt::Display) -> MirrorMakerError {
-    MirrorMakerError::Generic(format!("Fluss sink failed to {action}: {error}"))
+    MirrorMakerError::Processing(format!("Fluss sink failed to {action}: {error}"))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::parse_key_values;
+    use crate::error::RecoveryAction;
+    use crate::fluss::sink_error;
+    use serde_json::json;
+
+    #[test]
+    fn kafka_object_key_must_contain_every_primary_key_column() {
+        let result = parse_key_values(Some(&json!({"id": 7})), &["tenant", "id"]);
+        assert!(result
+            .expect_err("incomplete composite keys must fail")
+            .to_string()
+            .contains("tenant"));
+    }
+
+    #[test]
+    fn fluss_sink_errors_are_never_classified_as_skippable() {
+        assert_eq!(
+            sink_error("write", "failed").recovery_action(),
+            RecoveryAction::SendToDlq
+        );
+    }
 }
