@@ -145,13 +145,20 @@ spec:
                   items:
                     type: object
                     required:
-                      - brokers
                       - topic
                     properties:
                       brokers:
                         type: string
                       topic:
                         type: string
+                      sink:
+                        type: object
+                        required:
+                          - type
+                        properties:
+                          type:
+                            type: string
+                        x-kubernetes-preserve-unknown-fields: true
                       filter:
                         type: string
                         description: Filter DSL expression

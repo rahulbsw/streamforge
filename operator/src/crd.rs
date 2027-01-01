@@ -1,3 +1,4 @@
+use crate::sink_config::DestinationSinkConfig;
 use kube::CustomResource;
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
@@ -92,8 +93,12 @@ pub struct SourceConfig {
 #[derive(Serialize, Deserialize, Debug, Clone, JsonSchema)]
 #[serde(rename_all = "camelCase")]
 pub struct DestinationConfig {
-    pub brokers: String,
+    #[serde(default)]
+    pub brokers: Option<String>,
     pub topic: String,
+    /// Sink backend and backend-specific pass-through properties.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub sink: Option<DestinationSinkConfig>,
     pub filter: Option<String>,
     pub transform: Option<String>,
     /// Optional WebAssembly UDF bindings for this destination.
